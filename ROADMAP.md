@@ -80,7 +80,7 @@ Fixes the disk usage display to show "Scanning..." while the background file sca
 
 ### Fix: Scanning... indicator during disk scan
 - MainWindowResourceViewModel.IsDiskScanning — new observable bool, set to true before GetTotalGbAsync() fires and false when it completes.
-- RefreshDiskUsageAsync now sets IsDiskScanning = true on the UI thread before the scan starts, and alse + updates TotalDiskGb when done.
+- RefreshDiskUsageAsync now sets IsDiskScanning = true on the UI thread before the scan starts, and false + updates TotalDiskGb when done.
 - ResourceTotalsRow.axaml — "Scanning..." TextBlock visible when IsDiskScanning is true (grey, with tooltip explaining the delay). GB TextBlock hidden while scanning. Both mutually exclusive.
 
 ## v1.10.15 - Released
