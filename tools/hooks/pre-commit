@@ -1,0 +1,47 @@
+#!/bin/sh
+# ComeOnOverDesktopLauncher pre-commit guard. Install with tools/install-hooks.ps1
+#
+# 2026-08-11. Three checks, all on STAGED files only, all hard failures.
+#
+# SKIP=1 git commit   bypasses everything, for a deliberate work-in-progress commit.
+
+if [ "$SKIP" = "1" ]; then
+    echo "SKIP=1 set - pre-commit checks bypassed."
+    exit 0
+fi
+
+REPO_ROOT=$(git rev-parse --show-toplevel)
+
+# Raw ASCII control characters. Invisible in a diff, invisible in review, and an exact-match edit
+# cannot even target one. THIS REPO ALREADY HAD ONE: ROADMAP.md:83 carried a 0x0C FORMFEED where
+# someone wrote alse in a backslash-escaping context, `` became a formfeed and ate the `f`, so
+# the line read "<FF>alse". It sat in a committed roadmap unnoticed. Repaired in the change that
+# added this hook, taking the baseline to ZERO - which is what justifies a hard gate.
+CHARS="$REPO_ROOT/tools/check-control-chars.ps1"
+if [ -f "$CHARS" ]; then
+    pwsh -NoProfile -ExecutionPolicy Bypass -File "$CHARS" -StagedOnly -FailOnViolation || exit 1
+fi
+
+# Em dashes. Baseline here is 104, concentrated in ROADMAP.md, so this is STAGED-ONLY on purpose: a
+# whole-tree gate would fail every commit in the repo from the moment it landed, which is how a good
+# rule gets deleted instead of followed. Untouched files never trip it, nothing new gets in, and the
+# backlog burns down because touching a file means cleaning it.
+DASH="$REPO_ROOT/tools/check-em-dashes.ps1"
+if [ -f "$DASH" ]; then
+    pwsh -NoProfile -ExecutionPolicy Bypass -File "$DASH" -StagedOnly -FailOnViolation || exit 1
+fi
+
+# Run output must not enter the repository. `git add -A` stages whatever is in the tree, including
+# the log the run you just did wrote next to the code. In the sibling repo one such command swept
+# 19,936 lines of build output into a commit, and 43 files had arrived that way over months before
+# anyone noticed. This repo is already on record as vulnerable: .gitignore carries COMMIT_MSG.tmp
+# and *.commit.tmp annotated "(see v1.8.0 regression)", i.e. scratch files reached a commit here and
+# were patched by naming them one at a time. This checks the CLASS instead.
+# The baseline here is ZERO, so unlike the sibling's (which can only look at newly ADDED files) this
+# gate demands zero outright. A clean baseline is the cheapest moment a hard rule will ever have.
+TRANSIENT="$REPO_ROOT/tools/check-transient-files.ps1"
+if [ -f "$TRANSIENT" ]; then
+    pwsh -NoProfile -ExecutionPolicy Bypass -File "$TRANSIENT" -StagedOnly -FailOnViolation || exit 1
+fi
+
+exit 0
